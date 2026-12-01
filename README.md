@@ -9,9 +9,9 @@ A .NET Framework utility library with asynchronous queues, task schedulers, requ
 
 | Build | Line Coverage | Branch Coverage | Instruction Coverage | Workflow Run |
 | --- | ---: | ---: | ---: | --- |
-| ✅ Passing | 24.57% | N/A | N/A | [#11](https://github.com/vtsyryuk/FrameworkExtensions/actions/runs/46707710893) |
+| ✅ Passing | 55.01% | N/A | N/A | [#15](https://github.com/vtsyryuk/FrameworkExtensions/actions/runs/46710106132) |
 
-Last updated from `master` at 2026-12-01 17:51 UTC for commit `5ba21a9`.
+Last updated from `master` at 2026-12-01 18:03 UTC for commit `c897731`.
 <!-- ci-status:end -->
 
 ## Project Links
