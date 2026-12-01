@@ -125,6 +125,35 @@ namespace System.FrameworkExtensions.Tests
             GC.Collect();
         }
 
+        [Test]
+        public void ConcurrentSchedulerValidatesItsWorkerCount()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new NmTaskScheduler(1));
+        }
+
+        [Test]
+        public void ConcurrentSchedulerRunsQueuedTasks()
+        {
+            var scheduler = new NmTaskScheduler(2);
+            var task = Task.Factory.StartNew(() => TaskScheduler.Current, CancellationToken.None,
+                TaskCreationOptions.None, scheduler);
+
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(5)));
+            Assert.AreSame(scheduler, task.Result);
+        }
+
+        [Test]
+        public void AsyncQueueExecutesAnAction()
+        {
+            using (var queue = new AsyncQueue())
+            {
+                int result = 0;
+                var task = queue.Enqueue((Action)(() => result = 17));
+                Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(5)));
+                Assert.AreEqual(17, result);
+            }
+        }
+
         [Test, Ignore("Manual scheduler throughput benchmark.")]
         public void N1TaskScheduler()
         {
