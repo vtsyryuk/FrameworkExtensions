@@ -37,6 +37,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CircularBufferTests.cs" />
     <Compile Include="TaskExtensionsTests.cs" />
     <Compile Include="TaskSchedulerTests.cs" />
     <Compile Include="StringExtensionsTest.cs" />
