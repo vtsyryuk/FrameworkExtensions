@@ -20,7 +20,7 @@ Invoke-Checked {
     & build/tools/coverage/dotnet-coverage.exe collect --settings .github/scripts/coverage.config --output-format xml --output build/coverage.xml -- $runner $tests /noshadow /framework:net-4.0 /xml:build/test-results.xml
 }
 [xml]$coverageReport = Get-Content 'build/coverage.xml' -Raw
-if (!$coverageReport.SelectSingleNode('//range')) {
+if (-not $coverageReport.SelectSingleNode('//range')) {
     throw 'The coverage collector did not report any library source ranges.'
 }
 if ($Analyze) {
