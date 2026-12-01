@@ -2,22 +2,16 @@ namespace System
 {
     public sealed class Ref<T>
     {
-        private T _value;
-
         public Ref()
         {
         }
 
         public Ref(T value)
         {
-            _value = value;
+            Value = value;
         }
 
-        public T Value
-        {
-            get { return _value; }
-            set { _value = value; }
-        }
+        public T Value { get; set; }
     }
 
     public static class Ref

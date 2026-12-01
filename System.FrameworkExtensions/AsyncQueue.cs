@@ -81,7 +81,7 @@ namespace System.Threading
                 _current = _current.ContinueWith(_ =>
                 {
                     var inner = new TaskCompletionSource<object>();
-                    var actionCts = CancellationTokenSource.CreateLinkedTokenSource(new[] {_cts.Token, token});
+                    var actionCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, token);
                     Task.Factory.StartNew(action, actionCts.Token, TaskCreationOptions.None, scheduler)
                         .ContinueWith(res =>
                         {
@@ -126,7 +126,7 @@ namespace System.Threading
                 _current = _current.ContinueWith(_ =>
                 {
                     var inner = new TaskCompletionSource<object>();
-                    var actionCts = CancellationTokenSource.CreateLinkedTokenSource(new[] {_cts.Token, token});
+                    var actionCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, token);
                     Task<T>.Factory.StartNew(func, actionCts.Token, TaskCreationOptions.None, scheduler)
                         .ContinueWith(res =>
                         {

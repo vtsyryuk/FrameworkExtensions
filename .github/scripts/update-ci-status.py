@@ -1,4 +1,4 @@
-"""Update the README status block using OpenCover data from the tested build."""
+"""Update the README status block using Microsoft code coverage data from the tested build."""
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,19 +18,18 @@ def coverage(report):
 
     root = ElementTree.parse(report).getroot()
     lines = {}
-    for module in root.findall("./Modules/Module"):
-        files = {item.attrib["uid"]: item.attrib["fullPath"]
-                 for item in module.findall("./Files/File")}
-        for point in module.findall(".//SequencePoint"):
-            path = files.get(point.get("fileid"))
+    for module in root.findall(".//module"):
+        files = {item.attrib["id"]: item.attrib["path"]
+                 for item in module.findall("./source_files/source_file")}
+        for item in module.findall(".//range"):
+            path = files.get(item.get("source_id"))
             if path:
-                key = path, point.attrib["sl"]
-                lines[key] = lines.get(key, False) or int(point.attrib["vc"]) > 0
-
-    summary = root.find("Summary")
-    branches = percent(int(summary.attrib["visitedBranchPoints"]),
-                       int(summary.attrib["numBranchPoints"]))
-    return percent(sum(lines.values()), len(lines)), branches
+                start = int(item.attrib["start_line"])
+                end = int(item.attrib["end_line"])
+                for line in range(start, end + 1):
+                    key = path, line
+                    lines[key] = lines.get(key, False) or item.attrib["covered"] != "no"
+    return percent(sum(lines.values()), len(lines)), "N/A"
 
 
 def main():

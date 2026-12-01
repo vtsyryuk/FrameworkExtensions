@@ -19,6 +19,7 @@ namespace System
                 }
                 catch (Exception)
                 {
+                    // A safe disposer deliberately lets cleanup continue after a disposal failure.
                 }
             }
         }

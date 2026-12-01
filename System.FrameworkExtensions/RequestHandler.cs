@@ -44,10 +44,6 @@ namespace System.Collections.Concurrent
                         value.Item2.Dispose();
                         value.Item1.TrySetException(new TimeoutException("Request with Id " + requestId + " timed out"));
                     }
-                    else
-                    {
-                        //Log.WarnFormat("Can't find request with Id {0}, looks like it has been completed", requestId);
-                    }
                 });
 
             if (_pendingRequests.TryAdd(requestId, Tuple.Create(requestCompletion, timer)))
@@ -109,7 +105,6 @@ namespace System.Collections.Concurrent
             Tuple<TaskCompletionSource<TResponse>, Timer> value;
             if (!_pendingRequests.TryRemove(requestId, out value))
             {
-                //Log.WarnFormat("Can't find request with Id {0}, looks like it has timed out", response.RequestId);
                 return null;
             }
             if (value.Item2 != null)

@@ -179,47 +179,27 @@ namespace System.Threading.Tasks
 
             task.ContinueWith(t =>
             {
-                switch (task.Status)
+                if (t.IsCanceled || cancellationToken.IsCancellationRequested(t))
                 {
-                    case TaskStatus.RanToCompletion:
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            try
-                            {
-                                var result = continuation(t.Result);
-                                tcs.SetResult(result);
-                            }
-                            catch (Exception e)
-                            {
-                                tcs.SetException(e);
-                            }
-                        }
-                        break;
-                    case TaskStatus.Canceled:
-                        tcs.SetCanceled();
-                        break;
-                    case TaskStatus.Faulted:
-                        var exception = task.Exception;
-                        Debug.Assert(exception != null);
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            tcs.SetException(exception.InnerExceptions);
-                        }
-                        break;
-                    default:
-                        tcs.SetException(new InvalidOperationException());
-                        break;
+                    tcs.SetCanceled();
+                    return;
                 }
-            },
-                options);
+
+                if (t.IsFaulted)
+                {
+                    tcs.SetException(t.Exception.InnerExceptions);
+                    return;
+                }
+
+                try
+                {
+                    tcs.SetResult(continuation(t.Result));
+                }
+                catch (Exception exception)
+                {
+                    tcs.SetException(exception);
+                }
+            }, CancellationToken.None, options, TaskScheduler.Current);
 
             return tcs.Task;
         }
@@ -230,53 +210,11 @@ namespace System.Threading.Tasks
             if (task == null) throw new ArgumentNullException("task");
             if (continuation == null) throw new ArgumentNullException("continuation");
 
-            var tcs = new TaskCompletionSource<object>();
-
-            task.ContinueWith(t =>
+            return task.ThenIfNotCancelled<TInput, object>(cancellationToken, value =>
             {
-                switch (task.Status)
-                {
-                    case TaskStatus.RanToCompletion:
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            try
-                            {
-                                continuation(t.Result);
-                                tcs.SetResult(null);
-                            }
-                            catch (Exception e)
-                            {
-                                tcs.SetException(e);
-                            }
-                        }
-                        break;
-                    case TaskStatus.Canceled:
-                        tcs.SetCanceled();
-                        break;
-                    case TaskStatus.Faulted:
-                        var exception = task.Exception;
-                        Debug.Assert(exception != null);
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            tcs.SetException(exception.InnerExceptions);
-                        }
-                        break;
-                    default:
-                        tcs.SetException(new InvalidOperationException());
-                        break;
-                }
-            },
-                options);
-
-            return tcs.Task;
+                continuation(value);
+                return null;
+            }, options);
         }
 
         public static Task<T> WithExceptionHandling<T>(this Task<T> task, Func<Exception, Exception> exceptionHandler)
@@ -355,7 +293,7 @@ namespace System.Threading.Tasks
                 try
                 {
                     if (!task.Wait(TimeSpan.FromMilliseconds(waitTimeOut)))
-                        throw new SystemException("Task is hanging");
+                        throw new TimeoutException("The task did not complete within the requested time.");
                 }
                 catch (AggregateException aggrEx)
                 {
@@ -566,6 +504,7 @@ namespace System.Threading.Tasks
             var enumerator = timeouts.GetEnumerator();
             if (!enumerator.MoveNext())
             {
+                enumerator.Dispose();
                 return createTask();
             }
 
@@ -575,48 +514,35 @@ namespace System.Threading.Tasks
             Action<Task<T>> retry = null;
             retry = res =>
             {
-                switch (res.Status)
+                if (res.IsCanceled || token.IsCancellationRequested(res))
                 {
-                    case TaskStatus.RanToCompletion:
-                        enumerator.Dispose();
-                        if (token.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            tcs.SetResult(res.Result);
-                        }
-                        break;
-                    case TaskStatus.Canceled:
-                        enumerator.Dispose();
-                        tcs.SetCanceled();
-                        break;
-                    case TaskStatus.Faulted:
-                        var exception = res.Exception;
-                        Debug.Assert(exception != null);
-                        if (token.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            onError(exception.Flatten());
-                            if (!enumerator.MoveNext())
-                            {
-                                enumerator.Dispose();
-                                tcs.SetException(exception);
-                                return;
-                            }
-
-                            task = createTask().DeferException(enumerator.Current, token);
-                            task.ContinueWith(retry);
-                        }
-                        break;
+                    enumerator.Dispose();
+                    tcs.SetCanceled();
+                    return;
                 }
+
+                if (res.IsCompleted && !res.IsFaulted)
+                {
+                    enumerator.Dispose();
+                    tcs.SetResult(res.Result);
+                    return;
+                }
+
+                var exception = res.Exception;
+                onError(exception.Flatten());
+                if (!enumerator.MoveNext())
+                {
+                    enumerator.Dispose();
+                    tcs.SetException(exception);
+                    return;
+                }
+
+                var next = createTask().DeferException(enumerator.Current, token);
+                // This continuation must complete the returned task even after cancellation.
+                next.ContinueWith(retry, CancellationToken.None);
             };
 
-            task.ContinueWith(retry);
+            task.ContinueWith(retry, CancellationToken.None);
 
             return tcs.Task;
         }
@@ -636,6 +562,7 @@ namespace System.Threading.Tasks
             var enumerator = timeouts.GetEnumerator();
             if (!enumerator.MoveNext())
             {
+                enumerator.Dispose();
                 return createTask();
             }
 
@@ -645,48 +572,35 @@ namespace System.Threading.Tasks
             Action<Task> retry = null;
             retry = res =>
             {
-                switch (res.Status)
+                if (res.IsCanceled || token.IsCancellationRequested(res))
                 {
-                    case TaskStatus.RanToCompletion:
-                        enumerator.Dispose();
-                        if (token.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            tcs.SetResult(null);
-                        }
-                        break;
-                    case TaskStatus.Canceled:
-                        enumerator.Dispose();
-                        tcs.SetCanceled();
-                        break;
-                    case TaskStatus.Faulted:
-                        var exception = res.Exception;
-                        Debug.Assert(exception != null);
-                        if (token.IsCancellationRequested)
-                        {
-                            tcs.SetCanceled();
-                        }
-                        else
-                        {
-                            onError(exception.Flatten());
-                            if (!enumerator.MoveNext())
-                            {
-                                enumerator.Dispose();
-                                tcs.SetException(exception);
-                                return;
-                            }
-
-                            task = createTask().DeferException(enumerator.Current, token);
-                            task.ContinueWith(retry);
-                        }
-                        break;
+                    enumerator.Dispose();
+                    tcs.SetCanceled();
+                    return;
                 }
+
+                if (res.IsCompleted && !res.IsFaulted)
+                {
+                    enumerator.Dispose();
+                    tcs.SetResult(null);
+                    return;
+                }
+
+                var exception = res.Exception;
+                onError(exception.Flatten());
+                if (!enumerator.MoveNext())
+                {
+                    enumerator.Dispose();
+                    tcs.SetException(exception);
+                    return;
+                }
+
+                var next = createTask().DeferException(enumerator.Current, token);
+                // This continuation must complete the returned task even after cancellation.
+                next.ContinueWith(retry, CancellationToken.None);
             };
 
-            task.ContinueWith(retry);
+            task.ContinueWith(retry, CancellationToken.None);
 
             return tcs.Task;
         }
