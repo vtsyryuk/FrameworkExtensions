@@ -1,10 +1,64 @@
 # .NET FrameworkExtensions
 
+[![CI](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/ci.yml)
 
-[![Build Status](https://travis-ci.org/vtsyryuk/FrameworkExtensions.svg?branch=master)](https://travis-ci.org/vtsyryuk/FrameworkExtensions)
+A .NET Framework utility library with asynchronous queues, task schedulers, request tracking, and stream and disposal helpers.
 
-[Requests](https://travis-ci.org/vtsyryuk/FrameworkExtensions/requests)
+<!-- ci-status:start -->
+## CI Status
+
+| Build | Line Coverage | Branch Coverage | Instruction Coverage | Workflow Run |
+| --- | ---: | ---: | ---: | --- |
+| ✅ Passing | N/A | N/A | N/A | [#2](https://github.com/vtsyryuk/FrameworkExtensions/actions/runs/42761690434) |
+
+Last updated from `master` at 2026-11-10 05:23 UTC for commit `5f30b41`.
+<!-- ci-status:end -->
+
+## Project Links
+
+- [CI and coverage artifacts](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/ci.yml)
+- [SonarCloud workflow](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/sonarcloud.yml)
+- [SonarCloud setup](.github/SONARCLOUD.md)
+
+## Requirements
+
+- Windows with MSBuild, NuGet and the .NET Framework 4.8 Developer Pack.
+- PowerShell 7 to run the CI build script. The script installs the NUnit runner and OpenCover.
+
+## Build and Test
+
+From the repository root:
+
+```powershell
+./.github/scripts/sonar-dotnet.ps1
+```
+
+CI uses the installed .NET Framework 4.8 reference pack. The project files retain their original targets.
+
+## Test and Coverage
+
+- OpenCover report: `build/coverage.xml`
+- NUnit results: `build/test-results.xml`
+
+The CI status table refreshes after each default-branch build. It counts distinct source lines from OpenCover sequence points and uses OpenCover’s branch totals. Instruction coverage is N/A because OpenCover does not report that metric.
+
+## Basic Usage
+
+```csharp
+using System.Threading;
+
+using (var queue = new AsyncQueue())
+{
+    int result = await queue.Enqueue(() => 42);
+}
+```
+
+See the [NUnit tests](System.FrameworkExtensions.Tests) for more library examples.
 
 ## SonarCloud
 
-See [the SonarCloud setup guide](.github/SONARCLOUD.md) for analysis, coverage, activation and quality-gate behavior.
+The Actions workflow builds and tests the solution, collects OpenCover data, and enforces the quality gate when analysis is enabled. See the [setup guide](.github/SONARCLOUD.md).
+
+## Demo and Cloud E2E
+
+FrameworkExtensions is a library. The NUnit suite exercises the library directly. A hosted demo and cloud E2E would apply if a separate application exposes its behavior over a network.
