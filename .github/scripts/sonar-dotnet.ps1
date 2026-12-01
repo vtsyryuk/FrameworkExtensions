@@ -10,7 +10,7 @@ Invoke-Checked { nuget install NUnit.Runners -Version 2.6.4 -OutputDirectory bui
 Invoke-Checked { dotnet tool install --tool-path build/tools/coverage dotnet-coverage --version 18.12.0 }
 if ($Analyze) {
     Invoke-Checked { dotnet tool install --global dotnet-sonarscanner --version 12.1.0 }
-    Invoke-Checked { dotnet sonarscanner begin /k:"$env:SONAR_PROJECT_KEY" /o:"$env:SONAR_ORGANIZATION" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io" /d:sonar.cs.vscoveragexml.reportsPaths="build/coverage.xml" /d:sonar.qualitygate.wait=true /d:sonar.qualitygate.timeout=300 }
+    Invoke-Checked { dotnet sonarscanner begin /k:"$env:SONAR_PROJECT_KEY" /o:"$env:SONAR_ORGANIZATION" /d:sonar.token="$env:SONAR_TOKEN" /d:sonar.host.url="https://sonarcloud.io" /d:sonar.cs.vscoveragexml.reportsPaths="build/coverage.xml" /d:sonar.python.version=3.12 /d:sonar.qualitygate.wait=true /d:sonar.qualitygate.timeout=300 }
 }
 # Use the installed reference pack for CI without changing the library's project files.
 Invoke-Checked { msbuild System.FrameworkExtensions.sln /t:Rebuild /p:Configuration=Release /p:TargetFrameworkVersion=v4.8 /p:RestorePackages=false /nodeReuse:false }
