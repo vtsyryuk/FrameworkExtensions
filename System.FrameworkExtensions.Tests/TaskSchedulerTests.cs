@@ -55,49 +55,6 @@ namespace System.FrameworkExtensions.Tests
             }
         }
 
-        public class AsyncQueueTest
-        {
-            private volatile int _done = 0;
-
-            public void CreateThread(AsyncQueue asyncQueue, int threadcount, string message)
-            {
-                _done = 0;
-                const int totalworkdone = 256*10;
-                var are = new AutoResetEvent(false);
-
-                var threads = new Thread[threadcount];
-                for (int i = 0; i < threadcount; ++i)
-                    threads[i] = new Thread(o =>
-                    {
-                        var aq = (AsyncQueue) o;
-                        for (int j = 0; j < totalworkdone/threadcount; j++)
-                        {
-                            aq.Enqueue(() =>
-                            {
-                                for (int k = 0; k < 1000; ++k)
-                                    DoSomethingStupid();
-                                var r = new Random().Next()%3;
-                                if (r != 0)
-                                    Thread.Sleep(r - 1);
-
-                                ++_done;
-                                if (_done == totalworkdone)
-                                    are.Set();
-                            });
-                        }
-                    });
-
-                Stopwatch sw = Stopwatch.StartNew();
-                for (int i = 0; i < threadcount; ++i)
-                    threads[i].Start(asyncQueue);
-
-                are.WaitOne();
-                sw.Stop();
-                Console.WriteLine("Time taken to complete {0}-{1}: {2}ms {3}ticks",
-                    message, threadcount, sw.ElapsedMilliseconds, sw.ElapsedTicks);
-            }
-        }
-
         private delegate void CreateThreadFunc(TaskScheduler taskScheduler, int threadcount, string message);
 
         private static void CreateNmThread(TaskScheduler taskScheduler, int threadcount, string message)
@@ -168,27 +125,7 @@ namespace System.FrameworkExtensions.Tests
             GC.Collect();
         }
 
-        private static void CreateTest()
-        {
-            var aqtest = new AsyncQueueTest();
-            var async = new AsyncQueue();
-            string name = typeof (AsyncQueue).Name;
-
-            Console.WriteLine("********************{0}********************", name);
-            aqtest.CreateThread(async, 2, name);
-            aqtest.CreateThread(async, 4, name);
-            aqtest.CreateThread(async, 8, name);
-            aqtest.CreateThread(async, 16, name);
-            aqtest.CreateThread(async, 32, name);
-            aqtest.CreateThread(async, 64, name);
-            aqtest.CreateThread(async, 128, name);
-            aqtest.CreateThread(async, 256, name);
-            Console.WriteLine("*****************************************************************************");
-            Console.WriteLine();
-            GC.Collect();
-        }
-
-        [Test, Ignore]
+        [Test, Ignore("Manual scheduler throughput benchmark.")]
         public void N1TaskScheduler()
         {
             var o = new N1TaskScheduler();
@@ -197,7 +134,7 @@ namespace System.FrameworkExtensions.Tests
             GC.KeepAlive(o);
         }
 
-        [Test, Ignore]
+        [Test, Ignore("Manual scheduler throughput benchmark.")]
         public void NmTaskScheduler()
         {
             var o = new NmTaskScheduler(8);
@@ -206,9 +143,24 @@ namespace System.FrameworkExtensions.Tests
         }
 
         [Test]
-        public void AsyncQueue()
+        public void AsyncQueueProcessesItemsInOrder()
         {
-            CreateTest();
+            using (var queue = new AsyncQueue())
+            using (var releaseFirst = new ManualResetEventSlim(false))
+            {
+                int completed = 0;
+                var first = queue.Enqueue(() =>
+                {
+                    Assert.IsTrue(releaseFirst.Wait(TimeSpan.FromSeconds(5)));
+                    return Interlocked.Increment(ref completed);
+                });
+                var second = queue.Enqueue(() => Interlocked.Increment(ref completed));
+
+                releaseFirst.Set();
+                Assert.IsTrue(Task.WaitAll(new Task[] { first, second }, TimeSpan.FromSeconds(5)));
+                Assert.AreEqual(1, first.Result);
+                Assert.AreEqual(2, second.Result);
+            }
         }
     }
 }

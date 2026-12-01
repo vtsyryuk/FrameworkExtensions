@@ -9,6 +9,24 @@ namespace System.FrameworkExtensions.Tests
     public sealed class TaskExtensionsTests
     {
         [Test]
+        public void RetryReturnsCanceledTaskWhenTokenIsCanceledDuringAnAttempt()
+        {
+            using (var cancellation = new CancellationTokenSource())
+            {
+                var attempt = new TaskCompletionSource<int>();
+                Func<Task<int>> createTask = () => attempt.Task;
+                var retry = createTask.Retry(_ => Assert.Fail("A canceled attempt should not be retried."),
+                    new[] { TimeSpan.Zero }, cancellation.Token);
+
+                cancellation.Cancel();
+                attempt.SetResult(42);
+
+                Assert.IsTrue(retry.ContinueWith(completed => Assert.IsTrue(completed.IsCanceled))
+                    .Wait(TimeSpan.FromSeconds(5)));
+            }
+        }
+
+        [Test]
         public void CheckFinallyCallOrderWhenNoException()
         {
             var i = 0;

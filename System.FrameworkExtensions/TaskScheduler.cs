@@ -62,7 +62,7 @@ namespace System.Threading.Tasks
     //This is to support work stealing.
     public class NmTaskScheduler : TaskScheduler
     {
-        [ThreadStatic] private static bool _isProcessing;
+        [ThreadStatic] private static NmTaskScheduler _processingScheduler;
 
         private readonly LinkedList<Task> _pendingTasks = new LinkedList<Task>();
         private readonly int _maxThreads;
@@ -72,7 +72,7 @@ namespace System.Threading.Tasks
         public NmTaskScheduler(int maxThreads)
         {
             if (maxThreads < 2)
-                throw new Exception("for sync execute, please use the N1TaskScheduler");
+                throw new ArgumentOutOfRangeException("maxThreads", "Use N1TaskScheduler for single-threaded execution.");
 
             _maxThreads = maxThreads;
         }
@@ -85,33 +85,42 @@ namespace System.Threading.Tasks
                 if (_threadCount < _maxThreads)
                 {
                     ++_threadCount;
-                    ThreadPool.UnsafeQueueUserWorkItem(_ =>
-                    {
-                        _isProcessing = true;
-                        try
-                        {
-                            while (true)
-                            {
-                                Task item;
-                                lock (_pendingTasks)
-                                {
-                                    if (_pendingTasks.Count == 0)
-                                    {
-                                        --_threadCount;
-                                        break;
-                                    }
-                                    item = _pendingTasks.First.Value;
-                                    _pendingTasks.RemoveFirst();
-                                }
-                                base.TryExecuteTask(item);
-                            }
-                        }
-                        finally
-                        {
-                            _isProcessing = false;
-                        }
-                    }, null);
+                    ThreadPool.UnsafeQueueUserWorkItem(ProcessQueue, this);
                 }
+            }
+        }
+
+        private static void ProcessQueue(object state)
+        {
+            var scheduler = (NmTaskScheduler)state;
+            _processingScheduler = scheduler;
+            try
+            {
+                scheduler.RunPendingTasks();
+            }
+            finally
+            {
+                _processingScheduler = null;
+            }
+        }
+
+        private void RunPendingTasks()
+        {
+            while (true)
+            {
+                Task item;
+                lock (_pendingTasks)
+                {
+                    if (_pendingTasks.Count == 0)
+                    {
+                        --_threadCount;
+                        return;
+                    }
+
+                    item = _pendingTasks.First.Value;
+                    _pendingTasks.RemoveFirst();
+                }
+                TryExecuteTask(item);
             }
         }
 
@@ -125,7 +134,7 @@ namespace System.Threading.Tasks
 
         protected override sealed bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued)
         {
-            if (!_isProcessing)
+            if (_processingScheduler != this)
                 return false;
 
 

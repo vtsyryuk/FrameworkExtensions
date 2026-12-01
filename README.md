@@ -24,7 +24,7 @@ Last updated from `master` at 2026-12-01 17:29 UTC for commit `038659c`.
 ## Requirements
 
 - Windows with MSBuild, NuGet and the .NET Framework 4.8 Developer Pack.
-- PowerShell 7 to run the CI build script. The script installs the NUnit runner and OpenCover.
+- .NET 10 SDK and PowerShell 7 to run the CI build script. The script installs the NUnit runner and Microsoft’s coverage collector.
 
 ## Build and Test
 
@@ -38,10 +38,10 @@ CI uses the installed .NET Framework 4.8 reference pack. The project files retai
 
 ## Test and Coverage
 
-- OpenCover report: `build/coverage.xml`
+- Microsoft code coverage XML: `build/coverage.xml`
 - NUnit results: `build/test-results.xml`
 
-The CI status table refreshes after each default-branch build. It counts distinct source lines from OpenCover sequence points and uses OpenCover’s branch totals. Instruction coverage is N/A because OpenCover does not report that metric.
+The CI status table refreshes after each default-branch build. It counts distinct source lines from the test coverage report. Branch and instruction coverage display N/A because this report provides line and block coverage.
 
 ## Basic Usage
 
@@ -58,7 +58,7 @@ See the [NUnit tests](System.FrameworkExtensions.Tests) for more library example
 
 ## SonarCloud
 
-The Actions workflow builds and tests the solution, collects OpenCover data, and enforces the quality gate when analysis is enabled. See the [setup guide](.github/SONARCLOUD.md).
+The Actions workflow builds and tests the solution, collects Microsoft code coverage data, and enforces the quality gate when analysis is enabled. See the [setup guide](.github/SONARCLOUD.md).
 
 ## Demo and Cloud E2E
 

@@ -16,15 +16,15 @@ namespace System.Threading.Tasks
     {
         public static void SetResult<T>(this ITaskCompletionSourceProxy tcs, T o)
         {
-            if (tcs is TaskCompletionSourceProxy<T>)
-                (tcs as TaskCompletionSourceProxy<T>).SetResult(o);
+            var proxy = tcs as TaskCompletionSourceProxy<T>;
+            if (proxy != null)
+                proxy.SetResult(o);
         }
 
         public static bool TrySetResult<T>(this ITaskCompletionSourceProxy tcs, T o)
         {
-            if (tcs is TaskCompletionSourceProxy<T>)
-                return (tcs as TaskCompletionSourceProxy<T>).TrySetResult(o);
-            return false;
+            var proxy = tcs as TaskCompletionSourceProxy<T>;
+            return proxy != null && proxy.TrySetResult(o);
         }
     }
 

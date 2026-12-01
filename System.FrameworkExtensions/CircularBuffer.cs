@@ -7,20 +7,21 @@ namespace System.Collections.Generic
     {
         private readonly T[] _buffer = null;
 
+        private readonly object _sync = new object();
         private int _head = 0;
         private int _length = 0;
 
         public CircularBuffer(int size)
         {
             if (size <= 0)
-                throw new Exception("size must always be larger than 0");
+                throw new ArgumentOutOfRangeException("size", "Size must be positive.");
 
             _buffer = new T[size];
         }
 
         public void Enqueue(T o)
         {
-            lock (this)
+            lock (_sync)
             {
                 var bufferLength = _buffer.Length;
                 var tail = (_head + _length)%bufferLength;
@@ -35,7 +36,7 @@ namespace System.Collections.Generic
 
         public bool Dequeue(ref T o)
         {
-            lock (this)
+            lock (_sync)
             {
                 if (_length == 0)
                 {
@@ -51,7 +52,7 @@ namespace System.Collections.Generic
 
         public List<T> ToList()
         {
-            lock (this)
+            lock (_sync)
             {
                 var bufferLength = _buffer.Length;
                 var list = new List<T>();
@@ -80,8 +81,8 @@ namespace System.Collections.Generic
         public SpscQueue(int length)
         {
             bool topower2 = (length & (length - 1)) == 0;
-            if (length == 0 || !topower2)
-                throw new Exception("length must be set at least greater than 0 and power of 2");
+            if (length <= 0 || !topower2)
+                throw new ArgumentOutOfRangeException("length", "Length must be a positive power of two.");
 
             _buffer = new T[length];
         }
