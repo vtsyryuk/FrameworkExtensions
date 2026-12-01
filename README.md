@@ -17,6 +17,7 @@ Last updated from `master` at 2026-12-01 17:29 UTC for commit `038659c`.
 ## Project Links
 
 - [CI and coverage artifacts](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/ci.yml)
+- [SonarCloud project](https://sonarcloud.io/project/overview?id=vtsyryuk_FrameworkExtensions)
 - [SonarCloud workflow](https://github.com/vtsyryuk/FrameworkExtensions/actions/workflows/sonarcloud.yml)
 - [SonarCloud setup](.github/SONARCLOUD.md)
 
